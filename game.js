@@ -3,8 +3,11 @@
   const ctx = canvas.getContext("2d");
 
   const levelLabel = document.getElementById("level-label");
+  const heatValueEl = document.getElementById("heat-value");
+  const thresholdValueEl = document.getElementById("threshold-value");
   const movesLeftEl = document.getElementById("moves-left");
   const terminalsLeftEl = document.getElementById("terminals-left");
+  const latchesLeftEl = document.getElementById("latches-left");
   const btnMetal = document.getElementById("btn-metal");
   const btnRestart = document.getElementById("btn-restart");
   const overlay = document.getElementById("overlay");
@@ -212,16 +215,21 @@
 
   function updateHUD() {
     const lvl = LEVELS[currentLevelIdx];
-    levelLabel.textContent = lvl.name;
+    levelLabel.textContent = `${lvl.name} (${currentLevelIdx + 1}/${LEVELS.length})`;
     movesLeftEl.textContent = String(movesLeft);
     movesLeftEl.classList.toggle("low", movesLeft <= 5);
+    thresholdValueEl.textContent = `${LATCH_THRESHOLD}°`;
 
     let totalTargets = 0;
     let energizedTargets = 0;
     let totalLatches = 0;
     let activeLatches = 0;
+    let maxHeat = 0;
     for (let y = 0; y < lvl.rows; y++) {
       for (let x = 0; x < lvl.cols; x++) {
+        if (heatMap[y] && heatMap[y][x] > maxHeat) {
+          maxHeat = heatMap[y][x];
+        }
         if (grid[y][x] === CELL_TARGET) {
           totalTargets++;
           if (energized[y][x]) energizedTargets++;
@@ -231,10 +239,9 @@
         }
       }
     }
-    terminalsLeftEl.textContent =
-      totalLatches > 0
-        ? `${energizedTargets}/${totalTargets} | L:${activeLatches}/${totalLatches}`
-        : `${energizedTargets} / ${totalTargets}`;
+    heatValueEl.textContent = `${maxHeat}°`;
+    terminalsLeftEl.textContent = `${energizedTargets} / ${totalTargets}`;
+    latchesLeftEl.textContent = `${activeLatches} / ${totalLatches}`;
 
     if (shuttle.metal === CELL_COPPER) {
       btnMetal.textContent = "COPPER (Q)";
