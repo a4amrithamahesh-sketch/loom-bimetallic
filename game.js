@@ -472,6 +472,30 @@
     }
   }
 
+  function computeBendingAngle(x, y, heat, t) {
+    if (heat <= 0) return 0;
+    const lvl = LEVELS[currentLevelIdx];
+    let hasSteelNeighbor = false;
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+    for (const [dx, dy] of dirs) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx >= 0 && nx < lvl.cols && ny >= 0 && ny < lvl.rows) {
+        if (grid[ny][nx] === CELL_STEEL) {
+          hasSteelNeighbor = true;
+          break;
+        }
+      }
+    }
+    const maxAngle = hasSteelNeighbor ? 0.14 : 0.06;
+    return (heat / 100) * maxAngle * Math.sin(t * 4 + x * 0.6 + y * 0.4);
+  }
+
   function update(dt) {
     animTime += dt;
 
@@ -562,32 +586,46 @@
 
         if (cell === CELL_COPPER) {
           const heat = heatMap[y][x];
-          const bend = isHot ? Math.sin(animTime * 5 + x + y) * 1.5 : 0;
+          const angle = isHot ? computeBendingAngle(x, y, heat, animTime) : 0;
+          const bendOffset = isHot ? Math.sin(angle) * 12 : 0;
+          const cxCell = px + cellSize / 2;
+          const cyCell = py + cellSize / 2 + bendOffset;
+
+          ctx.save();
+          ctx.translate(cxCell, cyCell);
+          ctx.rotate(angle);
+
           if (isHot) {
             const lightness = 45 + Math.round((heat / 100) * 22);
             ctx.fillStyle = `hsl(24, 95%, ${lightness}%)`;
           } else {
             ctx.fillStyle = "#b8622a";
           }
-          ctx.fillRect(px + 8, py + 8 + bend, cellSize - 16, cellSize - 16);
+          const half = (cellSize - 16) / 2;
+          ctx.fillRect(-half, -half, cellSize - 16, cellSize - 16);
+
           if (isHot) {
             ctx.strokeStyle = "#ffd1a8";
             ctx.lineWidth = 2;
-            ctx.strokeRect(px + 8, py + 8 + bend, cellSize - 16, cellSize - 16);
-            // Thermal strip bridges to adjacent energized copper/source/target
-            ctx.fillStyle = "#ffae66";
-            if (x + 1 < lvl.cols && energized[y][x + 1]) {
-              ctx.fillRect(px + cellSize - 8, py + cellSize / 2 - 4 + bend, 16, 8);
-            }
-            if (y + 1 < lvl.rows && energized[y + 1][x]) {
-              ctx.fillRect(px + cellSize / 2 - 4, py + cellSize - 8 + bend, 8, 16);
-            }
+            ctx.strokeRect(-half, -half, cellSize - 16, cellSize - 16);
             // Dynamic heat value readout
             ctx.fillStyle = "#1b120c";
             ctx.font = "bold 11px Segoe UI, sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(`${heat}°`, px + cellSize / 2, py + cellSize / 2 + bend);
+            ctx.fillText(`${heat}°`, 0, 0);
+          }
+          ctx.restore();
+
+          if (isHot) {
+            // Thermal strip bridges to adjacent energized copper/source/target
+            ctx.fillStyle = "#ffae66";
+            if (x + 1 < lvl.cols && energized[y][x + 1]) {
+              ctx.fillRect(px + cellSize - 8, py + cellSize / 2 - 4 + bendOffset, 16, 8);
+            }
+            if (y + 1 < lvl.rows && energized[y + 1][x]) {
+              ctx.fillRect(px + cellSize / 2 - 4, py + cellSize - 8 + bendOffset, 8, 16);
+            }
           }
         } else if (cell === CELL_STEEL) {
           ctx.fillStyle = "#6c8496";
