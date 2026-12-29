@@ -515,6 +515,14 @@
             ctx.strokeStyle = "#ffd1a8";
             ctx.lineWidth = 2;
             ctx.strokeRect(px + 8, py + 8, cellSize - 16, cellSize - 16);
+            // Thermal strip bridges to adjacent energized copper/source/target
+            ctx.fillStyle = "#ffae66";
+            if (x + 1 < lvl.cols && energized[y][x + 1]) {
+              ctx.fillRect(px + cellSize - 8, py + cellSize / 2 - 4, 16, 8);
+            }
+            if (y + 1 < lvl.rows && energized[y + 1][x]) {
+              ctx.fillRect(px + cellSize / 2 - 4, py + cellSize - 8, 8, 16);
+            }
           }
         } else if (cell === CELL_STEEL) {
           ctx.fillStyle = "#6c8496";
@@ -522,17 +530,30 @@
           ctx.strokeStyle = "#9ab3c4";
           ctx.lineWidth = 2;
           ctx.strokeRect(px + 10, py + 10, cellSize - 20, cellSize - 20);
+          // Steel rivet detail
+          ctx.fillStyle = "#c2d4e0";
+          ctx.fillRect(px + cellSize / 2 - 2, py + cellSize / 2 - 2, 4, 4);
         } else if (cell === CELL_BLOCKED) {
           ctx.fillStyle = "#2b3242";
           ctx.fillRect(px + 4, py + 4, cellSize - 8, cellSize - 8);
+          ctx.strokeStyle = "#414b61";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 6, py + 6, cellSize - 12, cellSize - 12);
         } else if (cell === CELL_SOURCE) {
           const pulse = 0.85 + 0.15 * Math.sin(animTime * 4);
+          ctx.save();
+          ctx.translate(px + cellSize / 2, py + cellSize / 2);
+          ctx.rotate(animTime * 0.8);
+          ctx.strokeStyle = "#ffb067";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-cellSize * 0.24, -cellSize * 0.24, cellSize * 0.48, cellSize * 0.48);
+          ctx.restore();
           ctx.fillStyle = "#ff7b29";
           ctx.beginPath();
           ctx.arc(
             px + cellSize / 2,
             py + cellSize / 2,
-            (cellSize * 0.32) * pulse,
+            (cellSize * 0.28) * pulse,
             0,
             Math.PI * 2
           );
@@ -543,7 +564,7 @@
           ctx.arc(
             px + cellSize / 2,
             py + cellSize / 2,
-            cellSize * 0.3,
+            cellSize * 0.28,
             0,
             Math.PI * 2
           );
@@ -559,6 +580,9 @@
           ctx.lineTo(px + 10, py + cellSize - 12);
           ctx.closePath();
           ctx.fill();
+          ctx.strokeStyle = "#ff8585";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
         }
       }
     }
@@ -575,12 +599,35 @@
       ctx.stroke();
     }
 
-    // Shuttle cursor (smoothly interpolated)
+    // Player Character: Bimetallic Shuttle (smoothly interpolated)
     const sx = offsetX + shuttleVisual.x * cellSize;
     const sy = offsetY + shuttleVisual.y * cellSize;
-    ctx.strokeStyle = shuttle.metal === CELL_COPPER ? "#ffb074" : "#b8d4e8";
-    ctx.lineWidth = 3;
+    const cx = sx + cellSize / 2;
+    const cy = sy + cellSize / 2;
+    const isCopper = shuttle.metal === CELL_COPPER;
+
+    ctx.strokeStyle = isCopper ? "#ffb074" : "#b8d4e8";
+    ctx.lineWidth = 2.5;
     ctx.strokeRect(sx + 3, sy + 3, cellSize - 6, cellSize - 6);
+
+    // Shuttle boat silhouette
+    ctx.fillStyle = "#3d2c20";
+    ctx.beginPath();
+    ctx.moveTo(cx - cellSize * 0.34, cy);
+    ctx.lineTo(cx, cy - cellSize * 0.16);
+    ctx.lineTo(cx + cellSize * 0.34, cy);
+    ctx.lineTo(cx, cy + cellSize * 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = isCopper ? "#ff944d" : "#9ab3c4";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Shuttle bobbin core
+    ctx.fillStyle = isCopper ? "#ff8c42" : "#8fb3cc";
+    ctx.beginPath();
+    ctx.arc(cx, cy, cellSize * 0.1, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function loop(timestamp) {
