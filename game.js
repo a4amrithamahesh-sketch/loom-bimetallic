@@ -60,6 +60,7 @@
   let energized = [];
   let shuttle = { x: 0, y: 0, metal: CELL_COPPER };
   let shuttleVisual = { x: 0, y: 0 };
+  let hoverCell = null;
   let weaveAnims = [];
   let dustMotes = Array.from({ length: 18 }, (_, i) => ({
     x: (i * 53) % 900,
@@ -244,6 +245,17 @@
     updateHUD();
   }
 
+  function unweaveAtShuttle() {
+    if (gameState !== "playing") return;
+    const current = grid[shuttle.y][shuttle.x];
+    if (current === CELL_COPPER || current === CELL_STEEL) {
+      grid[shuttle.y][shuttle.x] = CELL_EMPTY;
+      movesLeft++;
+      evaluateCircuit();
+      updateHUD();
+    }
+  }
+
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
     if (key === "r") {
@@ -270,6 +282,9 @@
     } else if (key === "q" || key === "tab") {
       e.preventDefault();
       toggleMetal();
+    } else if (key === "backspace" || key === "x") {
+      e.preventDefault();
+      unweaveAtShuttle();
     }
   });
 
@@ -291,6 +306,24 @@
       shuttle.y = gy;
       weaveAtShuttle();
     }
+  });
+
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const lvl = LEVELS[currentLevelIdx];
+    const gx = Math.floor((mx - gridMetrics.offsetX) / gridMetrics.cellSize);
+    const gy = Math.floor((my - gridMetrics.offsetY) / gridMetrics.cellSize);
+    if (gx >= 0 && gx < lvl.cols && gy >= 0 && gy < lvl.rows) {
+      hoverCell = { x: gx, y: gy };
+    } else {
+      hoverCell = null;
+    }
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    hoverCell = null;
   });
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -533,6 +566,15 @@
           // Steel rivet detail
           ctx.fillStyle = "#c2d4e0";
           ctx.fillRect(px + cellSize / 2 - 2, py + cellSize / 2 - 2, 4, 4);
+          // Bimetallic junction clasp when Steel meets Copper
+          if (x + 1 < lvl.cols && grid[y][x + 1] === CELL_COPPER) {
+            ctx.fillStyle = "#f3b36b";
+            ctx.fillRect(px + cellSize - 5, py + cellSize / 2 - 6, 10, 12);
+          }
+          if (y + 1 < lvl.rows && grid[y + 1][x] === CELL_COPPER) {
+            ctx.fillStyle = "#f3b36b";
+            ctx.fillRect(px + cellSize / 2 - 6, py + cellSize - 5, 12, 10);
+          }
         } else if (cell === CELL_BLOCKED) {
           ctx.fillStyle = "#2b3242";
           ctx.fillRect(px + 4, py + 4, cellSize - 8, cellSize - 8);
@@ -585,6 +627,17 @@
           ctx.stroke();
         }
       }
+    }
+
+    // Interactive hover preview
+    if (hoverCell && gameState === "playing") {
+      const hx = offsetX + hoverCell.x * cellSize;
+      const hy = offsetY + hoverCell.y * cellSize;
+      ctx.fillStyle =
+        shuttle.metal === CELL_COPPER
+          ? "rgba(217, 119, 54, 0.22)"
+          : "rgba(124, 152, 171, 0.22)";
+      ctx.fillRect(hx + 4, hy + 4, cellSize - 8, cellSize - 8);
     }
 
     // Weave placement ripple animations
