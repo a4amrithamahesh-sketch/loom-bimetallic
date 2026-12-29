@@ -59,9 +59,19 @@
   let grid = [];
   let energized = [];
   let shuttle = { x: 0, y: 0, metal: CELL_COPPER };
+  let shuttleVisual = { x: 0, y: 0 };
+  let weaveAnims = [];
+  let dustMotes = Array.from({ length: 18 }, (_, i) => ({
+    x: (i * 53) % 900,
+    y: (i * 37) % 560,
+    r: 1 + (i % 2),
+    speed: 8 + (i % 5) * 4,
+    phase: i * 0.7,
+  }));
   let movesLeft = 0;
   let gameState = "playing"; // "playing" | "won" | "lost"
   let animTime = 0;
+  let lastTimestamp = 0;
 
   let gridMetrics = {
     cellSize: 64,
@@ -78,6 +88,8 @@
       y: lvl.start.y,
       metal: CELL_COPPER,
     };
+    shuttleVisual = { x: lvl.start.x, y: lvl.start.y };
+    weaveAnims = [];
     movesLeft = lvl.maxMoves;
     gameState = "playing";
 
@@ -226,6 +238,7 @@
     if (current === shuttle.metal) return;
 
     grid[shuttle.y][shuttle.x] = shuttle.metal;
+    weaveAnims.push({ x: shuttle.x, y: shuttle.y, progress: 0 });
     movesLeft--;
     evaluateCircuit();
     updateHUD();
@@ -290,9 +303,161 @@
     }
   });
 
-  function draw(timestamp) {
-    animTime = timestamp * 0.001;
+  function drawLoftEnvironment(t) {
+    const w = canvas.width;
+    const h = canvas.height;
+
+    // Warm industrial loft wall gradient
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, h);
+    wallGrad.addColorStop(0, "#18141c");
+    wallGrad.addColorStop(0.6, "#141822");
+    wallGrad.addColorStop(1, "#0d1017");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle brick / timber loft paneling lines
+    ctx.strokeStyle = "rgba(255, 220, 180, 0.03)";
+    ctx.lineWidth = 1;
+    for (let y = 30; y < h; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    // Arched loft windows (left & right) with warm light beams
+    const windowXs = [70, w - 150];
+    for (const wx of windowXs) {
+      ctx.fillStyle = "#1f2838";
+      ctx.beginPath();
+      ctx.roundRect(wx, 40, 80, 150, [40, 40, 4, 4]);
+      ctx.fill();
+      ctx.strokeStyle = "#364156";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Window panes
+      ctx.beginPath();
+      ctx.moveTo(wx + 40, 40);
+      ctx.lineTo(wx + 40, 190);
+      ctx.moveTo(wx, 115);
+      ctx.lineTo(wx + 80, 115);
+      ctx.stroke();
+
+      // Soft volumetric light beam
+      const beamGrad = ctx.createLinearGradient(wx + 40, 60, wx + 80, h);
+      beamGrad.addColorStop(0, "rgba(243, 179, 107, 0.09)");
+      beamGrad.addColorStop(1, "rgba(243, 179, 107, 0)");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(wx, 190);
+      ctx.lineTo(wx + 80, 190);
+      ctx.lineTo(wx + 150, h);
+      ctx.lineTo(wx - 40, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Hanging tapestries on the loft walls
+    const tapestries = [
+      { x: 180, y: 24, w: 44, h: 110, c1: "#8f3d2e", c2: "#d97736" },
+      { x: w - 224, y: 24, w: 44, h: 110, c1: "#2f4b5e", c2: "#7c98ab" },
+    ];
+    for (const tap of tapestries) {
+      ctx.fillStyle = "#4b382a";
+      ctx.fillRect(tap.x - 6, tap.y, tap.w + 12, 6);
+      ctx.fillStyle = tap.c1;
+      ctx.fillRect(tap.x, tap.y + 6, tap.w, tap.h);
+      ctx.fillStyle = tap.c2;
+      ctx.beginPath();
+      ctx.moveTo(tap.x + tap.w / 2, tap.y + 24);
+      ctx.lineTo(tap.x + tap.w - 8, tap.y + 58);
+      ctx.lineTo(tap.x + tap.w / 2, tap.y + 92);
+      ctx.lineTo(tap.x + 8, tap.y + 58);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Wooden & iron loft ledges / platforms
+    const ledges = [
+      { x: 20, y: 260, w: 120, h: 14 },
+      { x: w - 140, y: 260, w: 120, h: 14 },
+      { x: 0, y: h - 34, w: w, h: 34 },
+    ];
+    for (const ledge of ledges) {
+      ctx.fillStyle = "#3a2b22";
+      ctx.fillRect(ledge.x, ledge.y, ledge.w, ledge.h);
+      ctx.fillStyle = "#594335";
+      ctx.fillRect(ledge.x, ledge.y, ledge.w, 4);
+    }
+
+    // Background weaving machines: spinning bobbins on left & right ledges
+    const machines = [
+      { x: 55, y: 232, color: "#d97736" },
+      { x: 100, y: 232, color: "#7c98ab" },
+      { x: w - 100, y: 232, color: "#7c98ab" },
+      { x: w - 55, y: 232, color: "#d97736" },
+    ];
+    for (const m of machines) {
+      ctx.fillStyle = "#262d3d";
+      ctx.fillRect(m.x - 14, m.y + 8, 28, 20);
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(t * 1.4);
+      ctx.fillStyle = m.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#141821";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(10, 0);
+      ctx.moveTo(0, -10);
+      ctx.lineTo(0, 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function update(dt) {
+    animTime += dt;
+
+    // Smooth shuttle cursor interpolation
+    const lerpSpeed = Math.min(1, dt * 16);
+    shuttleVisual.x += (shuttle.x - shuttleVisual.x) * lerpSpeed;
+    shuttleVisual.y += (shuttle.y - shuttleVisual.y) * lerpSpeed;
+
+    // Update weave placement animations
+    for (let i = weaveAnims.length - 1; i >= 0; i--) {
+      weaveAnims[i].progress += dt * 3.5;
+      if (weaveAnims[i].progress >= 1) {
+        weaveAnims.splice(i, 1);
+      }
+    }
+
+    // Update floating loft dust motes
+    for (const m of dustMotes) {
+      m.y -= m.speed * dt;
+      m.x += Math.sin(animTime * 1.2 + m.phase) * 6 * dt;
+      if (m.y < 0) {
+        m.y = canvas.height;
+        m.x = (m.x + 137) % canvas.width;
+      }
+    }
+  }
+
+  function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawLoftEnvironment(animTime);
+
+    // Floating dust motes in loft light
+    ctx.fillStyle = "rgba(243, 195, 130, 0.28)";
+    for (const m of dustMotes) {
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const lvl = LEVELS[currentLevelIdx];
     const { cellSize, offsetX, offsetY } = gridMetrics;
@@ -398,16 +563,36 @@
       }
     }
 
-    // Shuttle cursor
-    const sx = offsetX + shuttle.x * cellSize;
-    const sy = offsetY + shuttle.y * cellSize;
+    // Weave placement ripple animations
+    for (const anim of weaveAnims) {
+      const ax = offsetX + anim.x * cellSize + cellSize / 2;
+      const ay = offsetY + anim.y * cellSize + cellSize / 2;
+      const radius = (cellSize * 0.45) * (0.4 + anim.progress * 0.8);
+      ctx.strokeStyle = `rgba(255, 220, 160, ${1 - anim.progress})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(ax, ay, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Shuttle cursor (smoothly interpolated)
+    const sx = offsetX + shuttleVisual.x * cellSize;
+    const sy = offsetY + shuttleVisual.y * cellSize;
     ctx.strokeStyle = shuttle.metal === CELL_COPPER ? "#ffb074" : "#b8d4e8";
     ctx.lineWidth = 3;
     ctx.strokeRect(sx + 3, sy + 3, cellSize - 6, cellSize - 6);
+  }
 
-    requestAnimationFrame(draw);
+  function loop(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+    lastTimestamp = timestamp;
+
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
   }
 
   loadLevel(0);
-  requestAnimationFrame(draw);
+  requestAnimationFrame(loop);
 })();
