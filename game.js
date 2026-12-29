@@ -61,6 +61,7 @@
   let shuttle = { x: 0, y: 0, metal: CELL_COPPER };
   let shuttleVisual = { x: 0, y: 0 };
   let hoverCell = null;
+  let isDragging = false;
   let weaveAnims = [];
   let dustMotes = Array.from({ length: 18 }, (_, i) => ({
     x: (i * 53) % 900,
@@ -294,6 +295,7 @@
       toggleMetal();
       return;
     }
+    isDragging = true;
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
@@ -308,6 +310,10 @@
     }
   });
 
+  window.addEventListener("mouseup", () => {
+    isDragging = false;
+  });
+
   canvas.addEventListener("mousemove", (e) => {
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
@@ -317,6 +323,11 @@
     const gy = Math.floor((my - gridMetrics.offsetY) / gridMetrics.cellSize);
     if (gx >= 0 && gx < lvl.cols && gy >= 0 && gy < lvl.rows) {
       hoverCell = { x: gx, y: gy };
+      if (isDragging && gameState === "playing") {
+        shuttle.x = gx;
+        shuttle.y = gy;
+        weaveAtShuttle();
+      }
     } else {
       hoverCell = null;
     }
@@ -542,19 +553,20 @@
         ctx.fillRect(px + 2, py + 2, cellSize - 4, cellSize - 4);
 
         if (cell === CELL_COPPER) {
+          const bend = isHot ? Math.sin(animTime * 5 + x + y) * 1.5 : 0;
           ctx.fillStyle = isHot ? "#ff944d" : "#b8622a";
-          ctx.fillRect(px + 8, py + 8, cellSize - 16, cellSize - 16);
+          ctx.fillRect(px + 8, py + 8 + bend, cellSize - 16, cellSize - 16);
           if (isHot) {
             ctx.strokeStyle = "#ffd1a8";
             ctx.lineWidth = 2;
-            ctx.strokeRect(px + 8, py + 8, cellSize - 16, cellSize - 16);
+            ctx.strokeRect(px + 8, py + 8 + bend, cellSize - 16, cellSize - 16);
             // Thermal strip bridges to adjacent energized copper/source/target
             ctx.fillStyle = "#ffae66";
             if (x + 1 < lvl.cols && energized[y][x + 1]) {
-              ctx.fillRect(px + cellSize - 8, py + cellSize / 2 - 4, 16, 8);
+              ctx.fillRect(px + cellSize - 8, py + cellSize / 2 - 4 + bend, 16, 8);
             }
             if (y + 1 < lvl.rows && energized[y + 1][x]) {
-              ctx.fillRect(px + cellSize / 2 - 4, py + cellSize - 8, 8, 16);
+              ctx.fillRect(px + cellSize / 2 - 4, py + cellSize - 8 + bend, 8, 16);
             }
           }
         } else if (cell === CELL_STEEL) {
