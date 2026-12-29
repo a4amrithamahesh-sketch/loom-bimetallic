@@ -26,6 +26,7 @@
   const LEVELS = [
     {
       name: "Level 1: The First Warp",
+      hint: "Weave Copper from the Heat Source through the 60° Latch to energize both Terminals. Use Steel (Q) to insulate.",
       cols: 8,
       rows: 6,
       maxMoves: 24,
@@ -33,7 +34,7 @@
       layout: [
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 5, 0, 0, 4, 0, 0],
-        [3, 0, 0, 0, 0, 0, 0, 0],
+        [3, 0, 0, 7, 0, 0, 0, 0],
         [0, 0, 6, 6, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 5, 4, 0],
         [0, 0, 0, 0, 0, 0, 0, 0],
@@ -41,6 +42,7 @@
     },
     {
       name: "Level 2: Bimetallic Cross",
+      hint: "Route around Volatile Nodes and reach the 60° Latch before heat drops.",
       cols: 10,
       rows: 7,
       maxMoves: 34,
@@ -584,6 +586,17 @@
 
     const lvl = LEVELS[currentLevelIdx];
     const { cellSize, offsetX, offsetY } = gridMetrics;
+
+    // Guided level instruction banner
+    if (lvl.hint) {
+      ctx.fillStyle = "rgba(20, 24, 33, 0.85)";
+      ctx.fillRect(offsetX - 18, offsetY - 46, lvl.cols * cellSize + 36, 22);
+      ctx.fillStyle = "#f3b36b";
+      ctx.font = "12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(lvl.hint, canvas.width / 2, offsetY - 35);
+    }
 
     // Loom frame background
     ctx.fillStyle = "#171c26";
