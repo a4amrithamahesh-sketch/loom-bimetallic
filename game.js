@@ -62,7 +62,7 @@
   let energized = [];
   let heatMap = [];
   let shuttle = { x: 0, y: 0, metal: CELL_COPPER };
-  let shuttleVisual = { x: 0, y: 0 };
+  let shuttleVisual = { x: 0, y: 0, vx: 0, vy: 0 };
   let hoverCell = null;
   let isDragging = false;
   let weaveAnims = [];
@@ -93,7 +93,7 @@
       y: lvl.start.y,
       metal: CELL_COPPER,
     };
-    shuttleVisual = { x: lvl.start.x, y: lvl.start.y };
+    shuttleVisual = { x: lvl.start.x, y: lvl.start.y, vx: 0, vy: 0 };
     weaveAnims = [];
     movesLeft = lvl.maxMoves;
     gameState = "playing";
@@ -247,14 +247,23 @@
     updateHUD();
   }
 
+  function isColliding(gx, gy) {
+    const lvl = LEVELS[currentLevelIdx];
+    if (gx < 0 || gx >= lvl.cols || gy < 0 || gy >= lvl.rows) return true;
+    return grid[gy][gx] === CELL_BLOCKED;
+  }
+
   function moveShuttle(dx, dy) {
     if (gameState !== "playing") return;
-    const lvl = LEVELS[currentLevelIdx];
     const nx = shuttle.x + dx;
     const ny = shuttle.y + dy;
-    if (nx >= 0 && nx < lvl.cols && ny >= 0 && ny < lvl.rows) {
+    if (!isColliding(nx, ny)) {
       shuttle.x = nx;
       shuttle.y = ny;
+    } else {
+      // Collision recoil impulse
+      shuttleVisual.vx += dx * 6;
+      shuttleVisual.vy += dy * 6;
     }
   }
 
@@ -524,10 +533,15 @@
   function update(dt) {
     animTime += dt;
 
-    // Smooth shuttle cursor interpolation
-    const lerpSpeed = Math.min(1, dt * 16);
-    shuttleVisual.x += (shuttle.x - shuttleVisual.x) * lerpSpeed;
-    shuttleVisual.y += (shuttle.y - shuttleVisual.y) * lerpSpeed;
+    // Spring-damped shuttle movement physics
+    const stiffness = 180;
+    const damping = 18;
+    const ax = (shuttle.x - shuttleVisual.x) * stiffness - shuttleVisual.vx * damping;
+    const ay = (shuttle.y - shuttleVisual.y) * stiffness - shuttleVisual.vy * damping;
+    shuttleVisual.vx += ax * dt;
+    shuttleVisual.vy += ay * dt;
+    shuttleVisual.x += shuttleVisual.vx * dt;
+    shuttleVisual.y += shuttleVisual.vy * dt;
 
     // Update weave placement animations
     for (let i = weaveAnims.length - 1; i >= 0; i--) {
