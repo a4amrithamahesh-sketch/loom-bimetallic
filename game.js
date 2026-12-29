@@ -58,6 +58,7 @@
   let currentLevelIdx = 0;
   let grid = [];
   let energized = [];
+  let heatMap = [];
   let shuttle = { x: 0, y: 0, metal: CELL_COPPER };
   let shuttleVisual = { x: 0, y: 0 };
   let hoverCell = null;
@@ -116,13 +117,17 @@
     energized = Array.from({ length: lvl.rows }, () =>
       Array(lvl.cols).fill(false)
     );
+    heatMap = Array.from({ length: lvl.rows }, () =>
+      Array(lvl.cols).fill(0)
+    );
 
     const queue = [];
     for (let y = 0; y < lvl.rows; y++) {
       for (let x = 0; x < lvl.cols; x++) {
         if (grid[y][x] === CELL_SOURCE) {
           energized[y][x] = true;
-          queue.push({ x, y });
+          heatMap[y][x] = 100;
+          queue.push({ x, y, heat: 100 });
         }
       }
     }
@@ -137,6 +142,7 @@
     let overheated = false;
     while (queue.length > 0) {
       const curr = queue.shift();
+      const nextHeat = Math.max(20, curr.heat - 10);
       for (const { dx, dy } of dirs) {
         const nx = curr.x + dx;
         const ny = curr.y + dy;
@@ -146,9 +152,11 @@
         const cell = grid[ny][nx];
         if (cell === CELL_COPPER || cell === CELL_TARGET) {
           energized[ny][nx] = true;
-          queue.push({ x: nx, y: ny });
+          heatMap[ny][nx] = nextHeat;
+          queue.push({ x: nx, y: ny, heat: nextHeat });
         } else if (cell === CELL_HAZARD) {
           energized[ny][nx] = true;
+          heatMap[ny][nx] = nextHeat;
           overheated = true;
         }
       }
@@ -553,8 +561,14 @@
         ctx.fillRect(px + 2, py + 2, cellSize - 4, cellSize - 4);
 
         if (cell === CELL_COPPER) {
+          const heat = heatMap[y][x];
           const bend = isHot ? Math.sin(animTime * 5 + x + y) * 1.5 : 0;
-          ctx.fillStyle = isHot ? "#ff944d" : "#b8622a";
+          if (isHot) {
+            const lightness = 45 + Math.round((heat / 100) * 22);
+            ctx.fillStyle = `hsl(24, 95%, ${lightness}%)`;
+          } else {
+            ctx.fillStyle = "#b8622a";
+          }
           ctx.fillRect(px + 8, py + 8 + bend, cellSize - 16, cellSize - 16);
           if (isHot) {
             ctx.strokeStyle = "#ffd1a8";
@@ -568,6 +582,12 @@
             if (y + 1 < lvl.rows && energized[y + 1][x]) {
               ctx.fillRect(px + cellSize / 2 - 4, py + cellSize - 8 + bend, 8, 16);
             }
+            // Dynamic heat value readout
+            ctx.fillStyle = "#1b120c";
+            ctx.font = "bold 11px Segoe UI, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`${heat}°`, px + cellSize / 2, py + cellSize / 2 + bend);
           }
         } else if (cell === CELL_STEEL) {
           ctx.fillStyle = "#6c8496";
