@@ -20,6 +20,8 @@
   const CELL_TARGET = 4;
   const CELL_HAZARD = 5;
   const CELL_BLOCKED = 6;
+  const CELL_LATCH = 7;
+  const LATCH_THRESHOLD = 60;
 
   const LEVELS = [
     {
@@ -47,7 +49,7 @@
         [0, 0, 0, 5, 0, 0, 0, 4, 0, 0],
         [0, 6, 0, 0, 0, 6, 0, 0, 0, 0],
         [0, 0, 0, 0, 5, 0, 0, 6, 0, 0],
-        [3, 0, 0, 0, 0, 0, 0, 0, 0, 4],
+        [3, 0, 0, 0, 0, 7, 0, 0, 0, 4],
         [0, 0, 6, 0, 0, 5, 0, 0, 0, 0],
         [0, 0, 0, 0, 6, 0, 0, 5, 4, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -154,6 +156,12 @@
           energized[ny][nx] = true;
           heatMap[ny][nx] = nextHeat;
           queue.push({ x: nx, y: ny, heat: nextHeat });
+        } else if (cell === CELL_LATCH) {
+          if (nextHeat >= LATCH_THRESHOLD) {
+            energized[ny][nx] = true;
+            heatMap[ny][nx] = nextHeat;
+            queue.push({ x: nx, y: ny, heat: nextHeat });
+          }
         } else if (cell === CELL_HAZARD) {
           energized[ny][nx] = true;
           heatMap[ny][nx] = nextHeat;
@@ -164,19 +172,27 @@
 
     let totalTargets = 0;
     let energizedTargets = 0;
+    let totalLatches = 0;
+    let activeLatches = 0;
     for (let y = 0; y < lvl.rows; y++) {
       for (let x = 0; x < lvl.cols; x++) {
         if (grid[y][x] === CELL_TARGET) {
           totalTargets++;
           if (energized[y][x]) energizedTargets++;
+        } else if (grid[y][x] === CELL_LATCH) {
+          totalLatches++;
+          if (energized[y][x]) activeLatches++;
         }
       }
     }
 
+    const allTargetsLit = totalTargets > 0 && energizedTargets === totalTargets;
+    const allLatchesLit = activeLatches === totalLatches;
+
     if (overheated) {
       triggerEnd("lost", "OVERHEAT!", "Energized copper reached a Volatile Node.");
-    } else if (totalTargets > 0 && energizedTargets === totalTargets) {
-      triggerEnd("won", "WEAVE COMPLETE!", "All target terminals energized safely.");
+    } else if (allTargetsLit && allLatchesLit) {
+      triggerEnd("won", "WEAVE COMPLETE!", "All terminals and latches energized safely.");
     } else if (movesLeft <= 0) {
       triggerEnd("lost", "OUT OF THREAD!", "No shuttle weaves remaining.");
     }
@@ -198,15 +214,23 @@
 
     let totalTargets = 0;
     let energizedTargets = 0;
+    let totalLatches = 0;
+    let activeLatches = 0;
     for (let y = 0; y < lvl.rows; y++) {
       for (let x = 0; x < lvl.cols; x++) {
         if (grid[y][x] === CELL_TARGET) {
           totalTargets++;
           if (energized[y][x]) energizedTargets++;
+        } else if (grid[y][x] === CELL_LATCH) {
+          totalLatches++;
+          if (energized[y][x]) activeLatches++;
         }
       }
     }
-    terminalsLeftEl.textContent = `${energizedTargets} / ${totalTargets}`;
+    terminalsLeftEl.textContent =
+      totalLatches > 0
+        ? `${energizedTargets}/${totalTargets} | L:${activeLatches}/${totalLatches}`
+        : `${energizedTargets} / ${totalTargets}`;
 
     if (shuttle.metal === CELL_COPPER) {
       btnMetal.textContent = "COPPER (Q)";
@@ -241,7 +265,8 @@
       current === CELL_SOURCE ||
       current === CELL_TARGET ||
       current === CELL_HAZARD ||
-      current === CELL_BLOCKED
+      current === CELL_BLOCKED ||
+      current === CELL_LATCH
     ) {
       return;
     }
@@ -695,6 +720,17 @@
           ctx.strokeStyle = "#ff8585";
           ctx.lineWidth = 1.5;
           ctx.stroke();
+        } else if (cell === CELL_LATCH) {
+          ctx.fillStyle = isHot ? "#2e5c46" : "#242c3a";
+          ctx.fillRect(px + 6, py + 6, cellSize - 12, cellSize - 12);
+          ctx.strokeStyle = isHot ? "#5ee09b" : "#7c98ab";
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(px + 6, py + 6, cellSize - 12, cellSize - 12);
+          ctx.fillStyle = isHot ? "#a8ffd0" : "#b0bec5";
+          ctx.font = "bold 10px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${LATCH_THRESHOLD}°`, px + cellSize / 2, py + cellSize / 2);
         }
       }
     }
