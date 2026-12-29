@@ -83,6 +83,7 @@
   let gameState = "playing"; // "playing" | "won" | "lost"
   let animTime = 0;
   let lastTimestamp = 0;
+  let hasStarted = false;
 
   let gridMetrics = {
     cellSize: 64,
@@ -115,7 +116,20 @@
       offsetY: Math.floor((canvas.height - cellSize * lvl.rows) / 2),
     };
 
-    overlay.classList.add("hidden");
+    if (!hasStarted) {
+      gameState = "start";
+      overlayTitle.textContent = "LOOM BIMETALLIC";
+      overlayMsg.textContent =
+        "Weave Copper to conduct heat through 60° Latches to Target Terminals. Use Steel to insulate and avoid Volatile Nodes.";
+      btnNext.textContent = "Start Game";
+      btnNext.style.display = "inline-block";
+      btnRetry.style.display = "none";
+      overlay.classList.remove("hidden");
+    } else {
+      btnNext.textContent = "Next Level";
+      btnRetry.style.display = "inline-block";
+      overlay.classList.add("hidden");
+    }
     evaluateCircuit();
     updateHUD();
   }
@@ -333,7 +347,10 @@
     if (gameState !== "playing") {
       if (key === "enter" || key === " ") {
         e.preventDefault();
-        if (gameState === "won" && currentLevelIdx < LEVELS.length - 1) {
+        if (gameState === "start") {
+          hasStarted = true;
+          loadLevel(0);
+        } else if (gameState === "won" && currentLevelIdx < LEVELS.length - 1) {
           loadLevel(currentLevelIdx + 1);
         } else {
           loadLevel(currentLevelIdx);
@@ -423,7 +440,10 @@
   btnRestart.addEventListener("click", () => loadLevel(currentLevelIdx));
   btnRetry.addEventListener("click", () => loadLevel(currentLevelIdx));
   btnNext.addEventListener("click", () => {
-    if (currentLevelIdx < LEVELS.length - 1) {
+    if (gameState === "start") {
+      hasStarted = true;
+      loadLevel(0);
+    } else if (currentLevelIdx < LEVELS.length - 1) {
       loadLevel(currentLevelIdx + 1);
     }
   });
