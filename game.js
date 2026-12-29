@@ -206,8 +206,11 @@
 
   function triggerEnd(state, title, msg) {
     gameState = state;
-    overlayTitle.textContent = title;
-    overlayMsg.textContent = msg;
+    const isFinalWin = state === "won" && currentLevelIdx === LEVELS.length - 1;
+    overlayTitle.textContent = isFinalWin ? "MASTER WEAVER!" : title;
+    overlayMsg.textContent = isFinalWin
+      ? "All levels completed! Press R to replay or Next to restart from Level 1."
+      : msg;
     const hasNext = state === "won" && currentLevelIdx < LEVELS.length - 1;
     btnNext.style.display = hasNext ? "inline-block" : "none";
     overlay.classList.remove("hidden");
@@ -327,7 +330,17 @@
       loadLevel(currentLevelIdx);
       return;
     }
-    if (gameState !== "playing") return;
+    if (gameState !== "playing") {
+      if (key === "enter" || key === " ") {
+        e.preventDefault();
+        if (gameState === "won" && currentLevelIdx < LEVELS.length - 1) {
+          loadLevel(currentLevelIdx + 1);
+        } else {
+          loadLevel(currentLevelIdx);
+        }
+      }
+      return;
+    }
 
     if (key === "arrowup" || key === "w") {
       e.preventDefault();
