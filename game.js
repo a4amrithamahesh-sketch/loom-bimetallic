@@ -28,7 +28,7 @@
       name: "Level 1: The First Warp",
       cols: 8,
       rows: 6,
-      maxMoves: 14,
+      maxMoves: 24,
       start: { x: 1, y: 2 },
       layout: [
         [0, 0, 0, 0, 0, 0, 0, 0],
@@ -43,7 +43,7 @@
       name: "Level 2: Bimetallic Cross",
       cols: 10,
       rows: 7,
-      maxMoves: 20,
+      maxMoves: 34,
       start: { x: 1, y: 3 },
       layout: [
         [0, 0, 0, 5, 0, 0, 0, 4, 0, 0],
@@ -254,12 +254,15 @@
   }
 
   function moveShuttle(dx, dy) {
-    if (gameState !== "playing") return;
+    if (gameState !== "playing" || movesLeft <= 0) return;
     const nx = shuttle.x + dx;
     const ny = shuttle.y + dy;
     if (!isColliding(nx, ny)) {
       shuttle.x = nx;
       shuttle.y = ny;
+      movesLeft--;
+      evaluateCircuit();
+      updateHUD();
     } else {
       // Collision recoil impulse
       shuttleVisual.vx += dx * 6;
