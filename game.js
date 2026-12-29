@@ -211,6 +211,7 @@
     const lvl = LEVELS[currentLevelIdx];
     levelLabel.textContent = lvl.name;
     movesLeftEl.textContent = String(movesLeft);
+    movesLeftEl.classList.toggle("low", movesLeft <= 5);
 
     let totalTargets = 0;
     let energizedTargets = 0;
@@ -348,9 +349,13 @@
     const gx = Math.floor((mx - gridMetrics.offsetX) / gridMetrics.cellSize);
     const gy = Math.floor((my - gridMetrics.offsetY) / gridMetrics.cellSize);
 
-    if (gx >= 0 && gx < lvl.cols && gy >= 0 && gy < lvl.rows) {
-      shuttle.x = gx;
-      shuttle.y = gy;
+    if (gx >= 0 && gx < lvl.cols && gy >= 0 && gy < lvl.rows && !isColliding(gx, gy)) {
+      if (shuttle.x !== gx || shuttle.y !== gy) {
+        if (movesLeft <= 0) return;
+        shuttle.x = gx;
+        shuttle.y = gy;
+        movesLeft--;
+      }
       weaveAtShuttle();
     }
   });

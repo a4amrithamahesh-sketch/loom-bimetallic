@@ -71,6 +71,10 @@ body {
   color: #f0f4fa;
 }
 
+.stat-value.low {
+  color: #ff5c5c;
+}
+
 .metal-pill {
   border: none;
   border-radius: 6px;
