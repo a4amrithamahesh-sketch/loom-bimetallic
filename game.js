@@ -21,6 +21,7 @@
   const CELL_HAZARD = 5;
   const CELL_BLOCKED = 6;
   const CELL_LATCH = 7;
+  const CELL_TANGLED = 8;
   const LATCH_THRESHOLD = 60;
 
   const LEVELS = [
@@ -42,16 +43,16 @@
     },
     {
       name: "Level 2: Bimetallic Cross",
-      hint: "Route around Volatile Nodes and reach the 60° Latch before heat drops.",
+      hint: "Untangle amber Warp Threads (Space/Click), route through both 60° Latches, and avoid Volatile Nodes.",
       cols: 10,
       rows: 7,
-      maxMoves: 34,
+      maxMoves: 30,
       start: { x: 1, y: 3 },
       layout: [
         [0, 0, 0, 5, 0, 0, 0, 4, 0, 0],
         [0, 6, 0, 0, 0, 6, 0, 0, 0, 0],
-        [0, 0, 0, 0, 5, 0, 0, 6, 0, 0],
-        [3, 0, 0, 0, 0, 7, 0, 0, 0, 4],
+        [0, 0, 8, 0, 5, 0, 0, 6, 0, 0],
+        [3, 0, 0, 7, 0, 7, 8, 0, 0, 4],
         [0, 0, 6, 0, 0, 5, 0, 0, 0, 0],
         [0, 0, 0, 0, 6, 0, 0, 5, 4, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -283,6 +284,14 @@
       current === CELL_BLOCKED ||
       current === CELL_LATCH
     ) {
+      return;
+    }
+    if (current === CELL_TANGLED) {
+      grid[shuttle.y][shuttle.x] = CELL_EMPTY;
+      weaveAnims.push({ x: shuttle.x, y: shuttle.y, progress: 0 });
+      movesLeft--;
+      evaluateCircuit();
+      updateHUD();
       return;
     }
     if (current === shuttle.metal) return;
@@ -766,6 +775,21 @@
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(`${LATCH_THRESHOLD}°`, px + cellSize / 2, py + cellSize / 2);
+        } else if (cell === CELL_TANGLED) {
+          ctx.strokeStyle = "#e8a838";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i < 3; i++) {
+            const oy = py + 14 + i * ((cellSize - 28) / 2);
+            ctx.moveTo(px + 10, oy);
+            ctx.quadraticCurveTo(
+              px + cellSize / 2 + Math.sin(animTime * 4 + i) * 6,
+              oy - 8,
+              px + cellSize - 10,
+              oy
+            );
+          }
+          ctx.stroke();
         }
       }
     }
